@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cloud Storage Security Audit Report — Group 17</title>
+<style>
+  @page {
+    size: A4;
+    margin: 20mm;
+  }
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #1e293b;
+    background: #ffffff;
+    line-height: 1.5;
+    padding: 24px;
+    font-size: 13px;
+  }
+  .header {
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .header h1 {
+    font-size: 24px;
+    color: #0f172a;
+    margin-bottom: 4px;
+  }
+  .header p {
+    color: #64748b;
+    font-size: 12px;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px 16px;
+  }
+  .card-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: #64748b;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .card-value {
+    font-size: 20px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .score-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .score-critical { background: #fee2e2; color: #991b1b; }
+  .score-high { background: #ffedd5; color: #9a3412; }
+  .score-medium { background: #fef9c3; color: #854d0e; }
+  .score-low { background: #dbeafe; color: #1e40af; }
+  .score-good { background: #dcfce7; color: #166534; }
+
+  .section-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+    border-bottom: 1px solid #cbd5e1;
+    padding-bottom: 6px;
+    margin-top: 24px;
+    margin-bottom: 12px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 20px;
+  }
+  th, td {
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 12px;
+  }
+  th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 600;
+  }
+  tr:nth-child(even) {
+    background: #f8fafc;
+  }
+  .badge {
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .badge-Critical { background: #fee2e2; color: #b91c1c; }
+  .badge-High { background: #ffedd5; color: #c2410c; }
+  .badge-Medium { background: #fef9c3; color: #a16207; }
+  .badge-Low { background: #e0f2fe; color: #0369a1; }
+
+  .finding-block {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    page-break-inside: avoid;
+    overflow: hidden;
+  }
+  .finding-header {
+    background: #f8fafc;
+    padding: 10px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .finding-title {
+    font-weight: 700;
+    font-size: 13px;
+    color: #0f172a;
+  }
+  .finding-body {
+    padding: 12px 14px;
+  }
+  .finding-detail-row {
+    margin-bottom: 6px;
+  }
+  .finding-detail-label {
+    font-weight: 600;
+    color: #475569;
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+  pre {
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    overflow-x: auto;
+    margin-top: 6px;
+  }
+  .footer {
+    margin-top: 36px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 11px;
+    color: #94a3b8;
+    text-align: center;
+  }
+  @media print {
+    body { padding: 0; }
+    .no-print { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Cloud Storage Security Audit Report</h1>
+    <p>Project: Cloud Storage Security Auditor &amp; IAM Policy Analyzer &bull; Group 17 (B.Tech PBL)</p>
+  </div>
+  <div style="text-align: right;">
+    <p><strong>Generated:</strong> {{ generated_at }}</p>
+    <p><strong>Scope:</strong> {{ data.files_analyzed | join(', ') }}</p>
+  </div>
+</div>
+
+<div class="meta-grid">
+  <div class="card">
+    <div class="card-label">Posture Score</div>
+    <div class="card-value">
+      {{ data.security_posture_score | round | int }} / 100
+      <span class="score-badge {% if data.security_posture_score < 25 %}score-critical{% elif data.security_posture_score < 50 %}score-high{% elif data.security_posture_score < 70 %}score-medium{% elif data.security_posture_score < 90 %}score-low{% else %}score-good{% endif %}">
+        {% if data.security_posture_score < 25 %}CRITICAL{% elif data.security_posture_score < 50 %}POOR{% elif data.security_posture_score < 70 %}MODERATE{% elif data.security_posture_score < 90 %}GOOD{% else %}EXCELLENT{% endif %}
+      </span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-label">Total Findings</div>
+    <div class="card-value">{{ data.total_findings }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Critical / High Issues</div>
+    <div class="card-value" style="color: #b91c1c;">
+      {{ (data.findings_by_severity.Critical or 0) + (data.findings_by_severity.High or 0) }}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-label">Resources Audited</div>
+    <div class="card-value">{{ data.buckets_analyzed }} Buckets &bull; {{ data.policies_analyzed }} Policies</div>
+  </div>
+</div>
+
+<div class="section-title">Executive Summary &amp; Severity Breakdown</div>
+<p style="margin-bottom: 12px; color: #475569;">
+  {{ data.score_interpretation }} Scoring evaluated via deterministic formula: <code>{{ data.score_formula.splitlines()[0] }}</code>.
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Severity</th>
+      <th>Count</th>
+      <th>Deduction Weight</th>
+      <th>Subtotal Impact</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><span class="badge badge-Critical">Critical</span></td>
+      <td>{{ data.findings_by_severity.Critical or 0 }}</td>
+      <td>-25 pts</td>
+      <td>-{{ (data.findings_by_severity.Critical or 0) * 25 }} pts</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-High">High</span></td>
+      <td>{{ data.findings_by_severity.High or 0 }}</td>
+      <td>-15 pts</td>
+      <td>-{{ (data.findings_by_severity.High or 0) * 15 }} pts</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-Medium">Medium</span></td>
+      <td>{{ data.findings_by_severity.Medium or 0 }}</td>
+      <td>-10 pts</td>
+      <td>-{{ (data.findings_by_severity.Medium or 0) * 10 }} pts</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-Low">Low</span></td>
+      <td>{{ data.findings_by_severity.Low or 0 }}</td>
+      <td>-5 pts</td>
+      <td>-{{ (data.findings_by_severity.Low or 0) * 5 }} pts</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="section-title">Detailed Audit Findings &amp; Remediations</div>
+
+{% for finding in data.findings %}
+<div class="finding-block">
+  <div class="finding-header">
+    <div class="finding-title">#{{ loop.index }}. {{ finding.title }}</div>
+    <div>
+      <span class="badge badge-{{ finding.severity }}">{{ finding.severity }}</span>
+      <span style="font-size: 11px; color: #64748b; margin-left: 8px;">{{ finding.confidence }}</span>
+    </div>
+  </div>
+  <div class="finding-body">
+    <div class="finding-detail-row">
+      <span class="finding-detail-label">Source Reference:</span>
+      <code>{{ finding.source_file }} &rarr; {{ finding.source_reference }}</code>
+    </div>
+    <div class="finding-detail-row">
+      <span class="finding-detail-label">CIS / Compliance Standard:</span>
+      <span>{{ finding.cis_benchmark }}</span>
+    </div>
+    <div class="finding-detail-row" style="margin-top: 8px;">
+      <span class="finding-detail-label">Risk Description:</span>
+      <p style="color: #334155; margin-top: 2px;">{{ finding.description }}</p>
+    </div>
+    <div class="finding-detail-row" style="margin-top: 8px;">
+      <span class="finding-detail-label">Recommended Remediation:</span>
+      <p style="color: #047857; font-weight: 500; margin-top: 2px;">{{ finding.remediation }}</p>
+    </div>
+    {% if finding.remediation_snippet %}
+    <div style="margin-top: 8px;">
+      <span class="finding-detail-label">Suggested Policy Fix:</span>
+      <pre><code>{{ finding.remediation_snippet | tojson(indent=2) }}</code></pre>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+
+<div class="footer">
+  Cloud Storage Security Auditor &bull; Group 17 &bull; Deterministic &amp; Offline Static Policy Audit Report
+</div>
+
+</body>
+</html>

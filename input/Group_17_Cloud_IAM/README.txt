@@ -1,0 +1,1 @@
+Synthetic cloud configuration files. No cloud account is required. Review permissions statically; never create public buckets.

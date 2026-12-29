@@ -1,0 +1,329 @@
+{
+  "input_directory": "C:\\Users\\Lenovo\\Desktop\\main pro\\input\\Group_17_Cloud_IAM",
+  "files_analyzed": [
+    "storage_inventory.csv",
+    "sample_bucket_policy.json",
+    "sample_iam_policy.json"
+  ],
+  "total_findings": 13,
+  "findings_by_severity": {
+    "Critical": 2,
+    "High": 5,
+    "Medium": 6,
+    "Low": 0
+  },
+  "security_posture_score": 0.0,
+  "score_interpretation": "Critical — Severe security posture; environment is at high risk of breach.",
+  "score_formula": "Score = max(0, 100 - Σ severity_weights)\nWeights: Critical = -25, High = -15, Medium = -10, Low = -5\nRange: 0 (worst) to 100 (perfect)\nThresholds: >=90 Excellent | >=70 Good | >=50 Fair | >=25 Poor | <25 Critical",
+  "findings": [
+    {
+      "finding_id": "IAM-NO-DENY",
+      "title": "No Explicit Deny Statements in Policy",
+      "description": "Policy 'sample_bucket_policy.json' contains only Allow statement(s) with no explicit Deny guardrails.  An explicit Deny on destructive actions provides defense-in-depth even if an Allow is too broad.",
+      "source_file": "sample_bucket_policy.json",
+      "source_reference": "All Statements — absence of Effect: \"Deny\"",
+      "severity": "Medium",
+      "confidence": "Confirmed",
+      "cis_benchmark": "AWS Best Practice — Defense-in-depth with explicit Deny",
+      "remediation": "Add explicit Deny statements for high-impact actions such as s3:DeleteBucket, s3:PutBucketPolicy, iam:CreateUser, and iam:DeleteUser — ideally requiring MFA for override.",
+      "remediation_snippet": {
+        "Statement": [
+          {
+            "Sid": "DenyDestructiveActions",
+            "Effect": "Deny",
+            "Action": [
+              "s3:DeleteBucket",
+              "s3:PutBucketPolicy",
+              "iam:CreateUser",
+              "iam:DeleteUser"
+            ],
+            "Resource": "*",
+            "Condition": {
+              "BoolIfExists": {
+                "aws:MultiFactorAuthPresent": "false"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "finding_id": "IAM-NO-CONDITIONS",
+      "title": "Allow Statement Without Condition Constraints",
+      "description": "Statement 'TrainingExample' in sample_bucket_policy.json grants access with no Condition block.  Missing conditions like aws:MultiFactorAuthPresent, aws:SourceIp, or aws:SecureTransport leave the permission unconditionally open.",
+      "source_file": "sample_bucket_policy.json",
+      "source_reference": "Statement['TrainingExample'] — Condition key is absent",
+      "severity": "Medium",
+      "confidence": "Confirmed",
+      "cis_benchmark": "CIS 1.14 — Enforce MFA / conditional access on privileged actions",
+      "remediation": "Add a Condition block.  Recommended conditions: aws:SecureTransport = true (HTTPS only), aws:MultiFactorAuthPresent = true (MFA for sensitive ops), aws:SourceIp for IP allow-listing.",
+      "remediation_snippet": {
+        "Condition": {
+          "Bool": {
+            "aws:SecureTransport": "true"
+          },
+          "BoolIfExists": {
+            "aws:MultiFactorAuthPresent": "true"
+          }
+        }
+      }
+    },
+    {
+      "finding_id": "IAM-WILDCARD-ACTIONS",
+      "title": "Unrestricted IAM Actions (Action: \"*\")",
+      "description": "Statement 'TrainingBroadPermission' in sample_iam_policy.json grants Action: \"*\", permitting every AWS API call. Combined with Resource: \"*\", this grants unrestricted administrator access to every AWS service and resource.",
+      "source_file": "sample_iam_policy.json",
+      "source_reference": "Statement['TrainingBroadPermission'].Action = \"*\"",
+      "severity": "Critical",
+      "confidence": "Confirmed",
+      "cis_benchmark": "CIS 1.16 — Ensure IAM policies with full \"*:*\" admin privileges are not attached",
+      "remediation": "Replace Action: \"*\" with the minimum set of actions required by the workload (e.g., \"s3:GetObject\", \"s3:PutObject\").  Apply the principle of least privilege.",
+      "remediation_snippet": {
+        "Statement": [
+          {
+            "Sid": "TrainingBroadPermission",
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetObject",
+              "s3:PutObject",
+              "s3:ListBucket"
+            ],
+            "Resource": [
+              "arn:aws:s3:::your-bucket",
+              "arn:aws:s3:::your-bucket/*"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "finding_id": "IAM-NO-DENY",
+      "title": "No Explicit Deny Statements in Policy",
+      "description": "Policy 'sample_iam_policy.json' contains only Allow statement(s) with no explicit Deny guardrails.  An explicit Deny on destructive actions provides defense-in-depth even if an Allow is too broad.",
+      "source_file": "sample_iam_policy.json",
+      "source_reference": "All Statements — absence of Effect: \"Deny\"",
+      "severity": "Medium",
+      "confidence": "Confirmed",
+      "cis_benchmark": "AWS Best Practice — Defense-in-depth with explicit Deny",
+      "remediation": "Add explicit Deny statements for high-impact actions such as s3:DeleteBucket, s3:PutBucketPolicy, iam:CreateUser, and iam:DeleteUser — ideally requiring MFA for override.",
+      "remediation_snippet": {
+        "Statement": [
+          {
+            "Sid": "DenyDestructiveActions",
+            "Effect": "Deny",
+            "Action": [
+              "s3:DeleteBucket",
+              "s3:PutBucketPolicy",
+              "iam:CreateUser",
+              "iam:DeleteUser"
+            ],
+            "Resource": "*",
+            "Condition": {
+              "BoolIfExists": {
+                "aws:MultiFactorAuthPresent": "false"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "finding_id": "IAM-NO-CONDITIONS",
+      "title": "Allow Statement Without Condition Constraints",
+      "description": "Statement 'TrainingBroadPermission' in sample_iam_policy.json grants access with no Condition block.  Missing conditions like aws:MultiFactorAuthPresent, aws:SourceIp, or aws:SecureTransport leave the permission unconditionally open.",
+      "source_file": "sample_iam_policy.json",
+      "source_reference": "Statement['TrainingBroadPermission'] — Condition key is absent",
+      "severity": "Medium",
+      "confidence": "Confirmed",
+      "cis_benchmark": "CIS 1.14 — Enforce MFA / conditional access on privileged actions",
+      "remediation": "Add a Condition block.  Recommended conditions: aws:SecureTransport = true (HTTPS only), aws:MultiFactorAuthPresent = true (MFA for sensitive ops), aws:SourceIp for IP allow-listing.",
+      "remediation_snippet": {
+        "Condition": {
+          "Bool": {
+            "aws:SecureTransport": "true"
+          },
+          "BoolIfExists": {
+            "aws:MultiFactorAuthPresent": "true"
+          }
+        }
+      }
+    },
+    {
+      "finding_id": "BUCKET-WILDCARD-PRINCIPAL",
+      "title": "Wildcard Principal Grants Public Access",
+      "description": "Statement 'TrainingExample' in sample_bucket_policy.json sets Principal: \"*\", allowing any unauthenticated or authenticated entity to perform [s3:GetObject] on [arn:aws:s3:::example-training-bucket/*].",
+      "source_file": "sample_bucket_policy.json",
+      "source_reference": "Statement['TrainingExample'].Principal = \"*\"",
+      "severity": "Critical",
+      "confidence": "Confirmed",
+      "cis_benchmark": "CIS 2.1.2 — Ensure S3 Bucket Policy does not grant public access",
+      "remediation": "Replace Principal: \"*\" with specific AWS account ARNs or IAM roles.  Add a Condition block to restrict by VPC endpoint, source IP, or AWS Organization ID.",
+      "remediation_snippet": {
+        "Statement": [
+          {
+            "Sid": "TrainingExample",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::123456789012:role/AuthorizedRole"
+            },
+            "Action": [
+              "s3:GetObject"
+            ],
+            "Resource": [
+              "arn:aws:s3:::example-training-bucket/*"
+            ],
+            "Condition": {
+              "StringEquals": {
+                "aws:PrincipalOrgID": "o-your-org-id"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "finding_id": "BUCKET-PUBLIC-ACCESS",
+      "title": "Public Access Enabled on 'training-bucket-01'",
+      "description": "Bucket 'training-bucket-01' has public_access = 'public-read' in the storage inventory.  Public buckets risk exposing sensitive data to the internet.",
+      "source_file": "storage_inventory.csv",
+      "source_reference": "Row: resource='training-bucket-01', public_access='public-read'",
+      "severity": "High",
+      "confidence": "Confirmed",
+      "cis_benchmark": "CIS 2.1.1 — Ensure S3 Bucket is not publicly accessible",
+      "remediation": "Set public_access to 'private' for 'training-bucket-01'.  Enable S3 Block Public Access at both the account and bucket level.",
+      "remediation_snippet": {
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "IgnorePublicAcls": true,
+          "BlockPublicPolicy": true,
+          "RestrictPublicBuckets": true
+        }
+      }
+    },
+    {
+      "finding_id": "BUCKET-NO-ENCRYPTION",
+      "title": "No Encryption Configuration Detected",
+      "description": "Neither the storage inventory CSV nor any policy file references encryption settings (SSE-S3, SSE-KMS, or aws:SecureTransport conditions).  Data at rest and in transit may be unprotected.",
+      "source_file": "All files (absence)",
+      "source_reference": "No encryption-related fields or Condition keys found in any input file",
+      "severity": "High",
+      "confidence": "Needs Context",
+      "cis_benchmark": "CIS 2.1.3 — Ensure S3 bucket has server-side encryption enabled",
+      "remediation": "Enable server-side encryption (SSE-S3 or SSE-KMS) on every bucket.  Add a bucket-policy Condition requiring s3:x-amz-server-side-encryption for PutObject calls and aws:SecureTransport = true for all calls.",
+      "remediation_snippet": {
+        "Statement": [
+          {
+            "Sid": "DenyUnencryptedUploads",
+            "Effect": "Deny",
+            "Principal": "*",
+            "Action": "s3:PutObject",
+            "Resource": "arn:aws:s3:::your-bucket/*",
+            "Condition": {
+              "StringNotEquals": {
+                "s3:x-amz-server-side-encryption": "AES256"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "finding_id": "BUCKET-NO-LOGGING-VERSIONING",
+      "title": "No Logging or Versioning Metadata in Inventory",
+      "description": "The storage inventory CSV schema is missing columns: logging_enabled, versioning_enabled.  Without this metadata it is impossible to verify whether access logging and object versioning are enabled on the 2 inventoried bucket(s).",
+      "source_file": "storage_inventory.csv",
+      "source_reference": "CSV header — missing columns: logging_enabled, versioning_enabled",
+      "severity": "Medium",
+      "confidence": "Needs Context",
+      "cis_benchmark": "CIS 2.1.4 — Ensure S3 bucket access logging is enabled",
+      "remediation": "Add 'logging_enabled' and 'versioning_enabled' boolean columns to the storage inventory CSV.  Enable access logging and object versioning on all production buckets.",
+      "remediation_snippet": null
+    },
+    {
+      "finding_id": "CROSS-ORPHANED-BUCKET",
+      "title": "Orphaned Bucket: 'training-bucket-01' Has No Governing Policy",
+      "description": "Bucket 'training-bucket-01' exists in storage_inventory.csv but is not referenced in any policy file's Resource ARN.  Policy ARNs reference: ['example-training-bucket'].  This bucket lacks explicit policy-level access control.",
+      "source_file": "storage_inventory.csv vs. policy files",
+      "source_reference": "Bucket 'training-bucket-01' absent from all policy Resource ARNs",
+      "severity": "High",
+      "confidence": "Confirmed",
+      "cis_benchmark": "AWS Best Practice — Every bucket should have an explicit bucket policy",
+      "remediation": "Create a bucket policy for 'training-bucket-01' that explicitly defines permitted principals, actions, and conditions.  At minimum attach a Deny-public-access policy.",
+      "remediation_snippet": {
+        "Statement": [
+          {
+            "Sid": "DenyPublicAccess_training_bucket_01",
+            "Effect": "Deny",
+            "Principal": "*",
+            "Action": "s3:*",
+            "Resource": [
+              "arn:aws:s3:::training-bucket-01",
+              "arn:aws:s3:::training-bucket-01/*"
+            ],
+            "Condition": {
+              "Bool": {
+                "aws:SecureTransport": "false"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "finding_id": "CROSS-ORPHANED-BUCKET",
+      "title": "Orphaned Bucket: 'training-bucket-02' Has No Governing Policy",
+      "description": "Bucket 'training-bucket-02' exists in storage_inventory.csv but is not referenced in any policy file's Resource ARN.  Policy ARNs reference: ['example-training-bucket'].  This bucket lacks explicit policy-level access control.",
+      "source_file": "storage_inventory.csv vs. policy files",
+      "source_reference": "Bucket 'training-bucket-02' absent from all policy Resource ARNs",
+      "severity": "High",
+      "confidence": "Confirmed",
+      "cis_benchmark": "AWS Best Practice — Every bucket should have an explicit bucket policy",
+      "remediation": "Create a bucket policy for 'training-bucket-02' that explicitly defines permitted principals, actions, and conditions.  At minimum attach a Deny-public-access policy.",
+      "remediation_snippet": {
+        "Statement": [
+          {
+            "Sid": "DenyPublicAccess_training_bucket_02",
+            "Effect": "Deny",
+            "Principal": "*",
+            "Action": "s3:*",
+            "Resource": [
+              "arn:aws:s3:::training-bucket-02",
+              "arn:aws:s3:::training-bucket-02/*"
+            ],
+            "Condition": {
+              "Bool": {
+                "aws:SecureTransport": "false"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "finding_id": "CROSS-PHANTOM-REFERENCE",
+      "title": "Phantom Bucket Reference: 'example-training-bucket' Not in Inventory",
+      "description": "Policy 'sample_bucket_policy.json' references bucket 'example-training-bucket' in a Resource ARN, but this bucket does not exist in storage_inventory.csv.  Known inventory buckets: ['training-bucket-01', 'training-bucket-02'].  This may be a deleted resource, a typo, or a cross-account reference.",
+      "source_file": "sample_bucket_policy.json",
+      "source_reference": "Resource ARN contains 'example-training-bucket', absent from storage_inventory.csv",
+      "severity": "Medium",
+      "confidence": "Confirmed",
+      "cis_benchmark": "AWS Best Practice — Policies should reference existing resources",
+      "remediation": "Verify whether bucket 'example-training-bucket' exists.  If deleted, remove the stale policy.  If a typo, correct the Resource ARN.  If cross-account, document it explicitly.",
+      "remediation_snippet": null
+    },
+    {
+      "finding_id": "CROSS-ACCESS-CONTRADICTION",
+      "title": "Public Bucket 'training-bucket-01' Has No Corresponding Policy",
+      "description": "Bucket 'training-bucket-01' is marked as 'public-read' in the CSV inventory, but no bucket policy in the dataset targets this bucket.  Public access may be enforced via ACL (not captured in JSON policies) or the inventory flag may be stale.",
+      "source_file": "storage_inventory.csv vs. policy files",
+      "source_reference": "CSV: resource='training-bucket-01', public_access='public-read'; No matching policy found",
+      "severity": "High",
+      "confidence": "Confirmed",
+      "cis_benchmark": "AWS Best Practice — Access flags should be backed by explicit policies",
+      "remediation": "Investigate how public access is granted to 'training-bucket-01'.  If via ACL, migrate to a bucket policy for auditability.  If the flag is stale, update it to 'private'.",
+      "remediation_snippet": null
+    }
+  ],
+  "buckets_analyzed": 2,
+  "policies_analyzed": 2
+}

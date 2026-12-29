@@ -1,0 +1,3 @@
+resource,type,public_access,owner,comment
+training-bucket-01,object-storage,public-read,training-admin,synthetic
+training-bucket-02,object-storage,private,training-admin,synthetic

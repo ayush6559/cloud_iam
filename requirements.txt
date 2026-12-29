@@ -1,0 +1,11 @@
+# Cloud Storage Security Auditor & IAM Policy Analyzer
+# Group 17 — B.Tech PBL
+#
+# Core engine (Phase 2): zero external deps — stdlib only
+# Dashboard  (Phase 3): Flask + Jinja2
+# Testing              : pytest
+#
+# Install:  pip install -r requirements.txt
+Flask>=3.0
+Jinja2>=3.1
+pytest>=7.0

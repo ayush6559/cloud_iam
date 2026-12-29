@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud Security Auditor — Dashboard</title>
+<style>
+/* ═══════════════════════════════════════════════════════════════════════
+   RESET & THEME
+   ═══════════════════════════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-0:#060b18;--bg-1:#0c1221;--bg-2:#131c30;--bg-3:#1a2540;
+  --border:#253352;--border-lt:#2e3f63;
+  --tx-1:#f1f5f9;--tx-2:#94a3b8;--tx-3:#64748b;
+  --accent:#3b82f6;--accent-g:rgba(59,130,246,.25);
+  --crit:#ef4444;--crit-bg:rgba(239,68,68,.10);
+  --high:#f97316;--high-bg:rgba(249,115,22,.10);
+  --med:#eab308;--med-bg:rgba(234,179,8,.10);
+  --low:#3b82f6;--low-bg:rgba(59,130,246,.10);
+  --ok:#22c55e;--ok-bg:rgba(34,197,94,.10);
+  --r:12px;--r-s:8px;--r-xs:4px;
+  --shadow:0 4px 32px rgba(0,0,0,.45);
+  --tr:.3s ease
+}
+html{font-size:15px}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg-0);color:var(--tx-1);min-height:100vh;line-height:1.6}
+a{color:var(--accent);text-decoration:none}
+code,pre,.mono{font-family:'Cascadia Code','Fira Code',Consolas,'Courier New',monospace}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg-1)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   LANDING PAGE
+   ═══════════════════════════════════════════════════════════════════════ */
+#landing{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem;text-align:center}
+.landing-box{max-width:520px;width:100%}
+.shield{font-size:5rem;margin-bottom:1rem;display:block;filter:drop-shadow(0 0 32px var(--accent-g));animation:float 3s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.landing-box h1{font-size:1.9rem;font-weight:700;letter-spacing:-.5px;margin-bottom:.25rem}
+.landing-box .sub{color:var(--tx-2);font-size:1rem;margin-bottom:2.5rem}
+.btn{display:inline-flex;align-items:center;gap:.5rem;padding:.75rem 1.6rem;border:none;border-radius:var(--r-s);font-size:.95rem;font-weight:600;cursor:pointer;transition:var(--tr);font-family:inherit}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 0 24px var(--accent-g)}
+.btn-primary:hover{background:#2563eb;box-shadow:0 0 40px var(--accent-g);transform:translateY(-1px)}
+.btn-outline{background:transparent;color:var(--tx-2);border:1.5px solid var(--border)}
+.btn-outline:hover{border-color:var(--accent);color:var(--tx-1)}
+.btn-sm{padding:.45rem 1rem;font-size:.82rem}
+.landing-sep{color:var(--tx-3);margin:1.5rem 0;font-size:.85rem}
+.file-hint{color:var(--tx-3);font-size:.78rem;margin-top:.75rem;line-height:1.5}
+#fileInput{display:none}
+.landing-err{margin-top:1.2rem;padding:.75rem 1rem;background:var(--crit-bg);border:1px solid var(--crit);border-radius:var(--r-s);color:var(--crit);font-size:.85rem;display:none}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   LOADING OVERLAY
+   ═══════════════════════════════════════════════════════════════════════ */
+#loader{position:fixed;inset:0;background:rgba(6,11,24,.88);display:none;align-items:center;justify-content:center;z-index:999;flex-direction:column;gap:1.2rem}
+.spinner{width:48px;height:48px;border:4px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loader .msg{color:var(--tx-2);font-size:.95rem}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   DASHBOARD SHELL
+   ═══════════════════════════════════════════════════════════════════════ */
+#dashboard{display:none;min-height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:.75rem 2rem;background:var(--bg-1);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;backdrop-filter:blur(12px)}
+.topbar-left{display:flex;align-items:center;gap:.7rem}
+.topbar-left .ico{font-size:1.5rem}
+.topbar-left h1{font-size:1.05rem;font-weight:600;letter-spacing:-.3px}
+.topbar-right{display:flex;gap:.5rem}
+.main{padding:1.5rem 2rem 3rem;max-width:1320px;margin:0 auto}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SCORE + KPI SECTION
+   ═══════════════════════════════════════════════════════════════════════ */
+.overview-row{display:grid;grid-template-columns:240px 1fr;gap:1.5rem;margin-bottom:1.5rem}
+.score-card{background:var(--bg-2);border:1px solid var(--border);border-radius:var(--r);padding:1.5rem;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.score-card::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,var(--score-glow,.05) 0%,transparent 70%);pointer-events:none}
+.gauge-wrap{position:relative;width:170px;height:170px}
+.gauge-wrap svg{width:100%;height:100%}
+.gauge-bg{fill:none;stroke:var(--bg-3);stroke-width:14;stroke-dasharray:401 534;stroke-linecap:round;transform:rotate(135deg);transform-origin:center}
+.gauge-fill{fill:none;stroke:var(--accent);stroke-width:14;stroke-dasharray:0 534;stroke-linecap:round;transform:rotate(135deg);transform-origin:center;transition:stroke-dasharray 1.4s cubic-bezier(.4,0,.2,1)}
+.gauge-score{font-size:2.6rem;font-weight:700;fill:var(--tx-1);text-anchor:middle;dominant-baseline:central}
+.gauge-label{font-size:.8rem;fill:var(--tx-3);text-anchor:middle}
+.score-grade{margin-top:.5rem;padding:.3rem 1rem;border-radius:20px;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.85rem}
+.kpi{background:var(--bg-2);border:1px solid var(--border);border-radius:var(--r);padding:1.1rem 1.2rem;display:flex;flex-direction:column;transition:var(--tr);position:relative;overflow:hidden}
+.kpi:hover{border-color:var(--border-lt);transform:translateY(-2px);box-shadow:var(--shadow)}
+.kpi .num{font-size:2rem;font-weight:700;line-height:1.1}
+.kpi .label{font-size:.78rem;color:var(--tx-3);margin-top:.25rem;text-transform:uppercase;letter-spacing:.6px}
+.kpi .stripe{position:absolute;top:0;left:0;right:0;height:3px}
+
+/* severity bar chart */
+.sev-bar-wrap{margin-top:1.5rem;background:var(--bg-2);border:1px solid var(--border);border-radius:var(--r);padding:1.2rem 1.4rem}
+.sev-bar-wrap h3{font-size:.85rem;color:var(--tx-2);margin-bottom:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.sev-bar{display:flex;height:34px;border-radius:6px;overflow:hidden;background:var(--bg-3)}
+.sev-seg{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:.8rem;min-width:28px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+.sev-legend{display:flex;gap:1.2rem;margin-top:.7rem;flex-wrap:wrap}
+.sev-legend span{display:flex;align-items:center;gap:.35rem;font-size:.78rem;color:var(--tx-2)}
+.sev-legend .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TAB NAVIGATION
+   ═══════════════════════════════════════════════════════════════════════ */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:1.5rem}
+.tab{padding:.7rem 1.4rem;font-size:.88rem;font-weight:600;color:var(--tx-3);cursor:pointer;border-bottom:2px solid transparent;transition:var(--tr);user-select:none}
+.tab:hover{color:var(--tx-2)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-panel{display:none}
+.tab-panel.active{display:block;animation:fadeUp .35s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   FILTERS
+   ═══════════════════════════════════════════════════════════════════════ */
+.filter-bar{display:flex;align-items:center;gap:.6rem;margin-bottom:1rem;flex-wrap:wrap}
+.filter-bar label{font-size:.78rem;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.filter-bar select{background:var(--bg-2);color:var(--tx-1);border:1px solid var(--border);border-radius:var(--r-xs);padding:.4rem .7rem;font-size:.82rem;font-family:inherit;cursor:pointer;outline:none;transition:var(--tr)}
+.filter-bar select:focus{border-color:var(--accent)}
+.filter-count{margin-left:auto;font-size:.82rem;color:var(--tx-3)}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   FINDINGS CARDS
+   ═══════════════════════════════════════════════════════════════════════ */
+.finding-list{display:flex;flex-direction:column;gap:.6rem}
+.finding-card{background:var(--bg-2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;transition:var(--tr)}
+.finding-card:hover{border-color:var(--border-lt)}
+.finding-header{display:flex;align-items:center;gap:.8rem;padding:.9rem 1.2rem;cursor:pointer;user-select:none}
+.finding-header:hover{background:var(--bg-3)}
+.sev-badge{padding:.2rem .6rem;border-radius:4px;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;min-width:62px;text-align:center}
+.sev-badge.Critical{background:var(--crit-bg);color:var(--crit);border:1px solid rgba(239,68,68,.25)}
+.sev-badge.High{background:var(--high-bg);color:var(--high);border:1px solid rgba(249,115,22,.25)}
+.sev-badge.Medium{background:var(--med-bg);color:var(--med);border:1px solid rgba(234,179,8,.25)}
+.sev-badge.Low{background:var(--low-bg);color:var(--low);border:1px solid rgba(59,130,246,.25)}
+.finding-title{flex:1;font-weight:600;font-size:.9rem}
+.finding-meta{font-size:.75rem;color:var(--tx-3);display:flex;gap:1rem}
+.finding-chevron{color:var(--tx-3);transition:transform .25s ease;font-size:.85rem}
+.finding-card.open .finding-chevron{transform:rotate(90deg)}
+.finding-body{display:none;padding:0 1.2rem 1.2rem;border-top:1px solid var(--border)}
+.finding-card.open .finding-body{display:block;animation:fadeUp .25s ease}
+
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem}
+.detail-block{background:var(--bg-1);border-radius:var(--r-s);padding:1rem}
+.detail-block h4{font-size:.72rem;text-transform:uppercase;letter-spacing:.6px;color:var(--tx-3);margin-bottom:.5rem;font-weight:600}
+.detail-block p,.detail-block .val{font-size:.85rem;color:var(--tx-2);line-height:1.6}
+.detail-full{grid-column:1/-1}
+
+.snippet-wrap{position:relative;margin-top:.5rem}
+.snippet-wrap pre{background:var(--bg-0);border:1px solid var(--border);border-radius:var(--r-s);padding:1rem;font-size:.8rem;line-height:1.5;overflow-x:auto;color:#a5d6ff;max-height:260px;overflow-y:auto}
+.copy-btn{position:absolute;top:.5rem;right:.5rem;background:var(--bg-3);border:1px solid var(--border);color:var(--tx-2);padding:.3rem .7rem;border-radius:var(--r-xs);font-size:.72rem;cursor:pointer;font-family:inherit;transition:var(--tr);font-weight:600}
+.copy-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.copy-btn.copied{background:var(--ok);color:#fff;border-color:var(--ok)}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   CROSS-FILE DRIFT
+   ═══════════════════════════════════════════════════════════════════════ */
+.drift-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:1rem}
+.drift-card{background:var(--bg-2);border:1px solid var(--border);border-radius:var(--r);padding:1.2rem 1.4rem;transition:var(--tr)}
+.drift-card:hover{border-color:var(--border-lt);transform:translateY(-1px)}
+.drift-card .drift-icon{font-size:1.6rem;margin-bottom:.5rem;display:block}
+.drift-card h4{font-size:.95rem;font-weight:600;margin-bottom:.4rem}
+.drift-card p{font-size:.82rem;color:var(--tx-2);line-height:1.6}
+.drift-card .drift-tag{display:inline-block;padding:.15rem .5rem;border-radius:4px;font-size:.7rem;font-weight:700;margin-top:.6rem;text-transform:uppercase;letter-spacing:.3px}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   EXPORT TAB
+   ═══════════════════════════════════════════════════════════════════════ */
+.export-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem}
+.export-card{background:var(--bg-2);border:1px solid var(--border);border-radius:var(--r);padding:1.5rem;text-align:center;transition:var(--tr);cursor:pointer}
+.export-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 32px rgba(59,130,246,.12)}
+.export-card .ico{font-size:2.2rem;margin-bottom:.6rem;display:block}
+.export-card h4{font-size:1rem;font-weight:600;margin-bottom:.3rem}
+.export-card p{font-size:.8rem;color:var(--tx-3)}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   EMPTY / ZERO FINDINGS STATE
+   ═══════════════════════════════════════════════════════════════════════ */
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--tx-3)}
+.empty-state .ico{font-size:3rem;margin-bottom:.8rem;display:block}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   RESPONSIVE
+   ═══════════════════════════════════════════════════════════════════════ */
+@media(max-width:900px){
+  .overview-row{grid-template-columns:1fr}
+  .kpi-grid{grid-template-columns:repeat(2,1fr)}
+  .detail-grid{grid-template-columns:1fr}
+  .topbar{padding:.6rem 1rem}
+  .main{padding:1rem}
+}
+@media(max-width:500px){
+  .kpi-grid{grid-template-columns:1fr}
+  .tabs{overflow-x:auto}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     LOADING OVERLAY
+     ═══════════════════════════════════════════════════════════════════════ -->
+<div id="loader">
+  <div class="spinner"></div>
+  <div class="msg">Running security audit…</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     LANDING PAGE
+     ═══════════════════════════════════════════════════════════════════════ -->
+<div id="landing">
+  <div class="landing-box">
+    <span class="shield">&#x1F6E1;&#xFE0F;</span>
+    <h1>Cloud Security Auditor</h1>
+    <p class="sub">IAM Policy Analyzer &middot; Group 17 &mdash; B.Tech PBL</p>
+
+    <button class="btn btn-primary" onclick="loadSample()" id="btnSample">
+      &#9654;&nbsp; Load Sample Dataset
+    </button>
+    <div style="font-size:.78rem;color:var(--tx-3);margin-top:.4rem">input/Group_17_Cloud_IAM</div>
+
+    <div class="landing-sep">&mdash; or upload your own files &mdash;</div>
+
+    <button class="btn btn-outline" onclick="document.getElementById('fileInput').click()">
+      &#128193;&nbsp; Choose Files
+    </button>
+    <input type="file" id="fileInput" multiple accept=".csv,.json" onchange="uploadFiles(this.files)">
+    <div class="file-hint">
+      Expected: <code>storage_inventory.csv</code> + one or more <code>*_policy.json</code> files
+    </div>
+
+    <div class="landing-err" id="landingErr"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     DASHBOARD
+     ═══════════════════════════════════════════════════════════════════════ -->
+<div id="dashboard">
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="ico">&#x1F6E1;&#xFE0F;</span>
+      <h1>Cloud Security Auditor</h1>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-outline btn-sm" onclick="goHome()">&#8617; New Audit</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- Score + KPIs -->
+    <div class="overview-row">
+      <div class="score-card" id="scoreCard">
+        <div class="gauge-wrap">
+          <svg viewBox="0 0 200 200">
+            <circle class="gauge-bg" cx="100" cy="100" r="85"/>
+            <circle class="gauge-fill" cx="100" cy="100" r="85" id="gaugeFill"/>
+            <text x="100" y="93" class="gauge-score" id="gaugeNum">—</text>
+            <text x="100" y="120" class="gauge-label">/ 100</text>
+          </svg>
+        </div>
+        <div class="score-grade" id="scoreGrade">—</div>
+      </div>
+      <div>
+        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="sev-bar-wrap">
+          <h3>Severity Distribution</h3>
+          <div class="sev-bar" id="sevBar"></div>
+          <div class="sev-legend" id="sevLegend"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs" id="tabBar">
+      <div class="tab active" data-tab="findings">Findings Explorer</div>
+      <div class="tab" data-tab="drift">Cross-File Drift</div>
+      <div class="tab" data-tab="export">Export &amp; Report</div>
+    </div>
+
+    <!-- Tab: Findings -->
+    <div class="tab-panel active" id="panel-findings">
+      <div class="filter-bar" id="filterBar"></div>
+      <div class="finding-list" id="findingList"></div>
+    </div>
+
+    <!-- Tab: Drift -->
+    <div class="tab-panel" id="panel-drift">
+      <div class="drift-grid" id="driftGrid"></div>
+    </div>
+
+    <!-- Tab: Export -->
+    <div class="tab-panel" id="panel-export">
+      <div class="export-grid" id="exportGrid"></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     JAVASCRIPT
+     ═══════════════════════════════════════════════════════════════════════ -->
+<script>
+/* ── State ─────────────────────────────────────────────────────────── */
+let DATA = null;
+let filters = { severity:'all', confidence:'all', source:'all' };
+
+/* ── API calls ─────────────────────────────────────────────────────── */
+function showLoader(){ document.getElementById('loader').style.display='flex'; }
+function hideLoader(){ document.getElementById('loader').style.display='none'; }
+
+function showError(msg){
+  const el = document.getElementById('landingErr');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+async function loadSample(){
+  showLoader();
+  try {
+    const r = await fetch('/api/analyze/sample');
+    const d = await r.json();
+    if(d.error){ hideLoader(); showError(d.error); return; }
+    DATA = d; hideLoader(); showDashboard();
+  } catch(e){ hideLoader(); showError('Request failed: '+e.message); }
+}
+
+async function uploadFiles(files){
+  if(!files||files.length===0) return;
+  showLoader();
+  const fd = new FormData();
+  for(let f of files) fd.append('files', f);
+  try {
+    const r = await fetch('/api/analyze/upload',{method:'POST',body:fd});
+    const d = await r.json();
+    if(d.error){ hideLoader(); showError(d.error); return; }
+    DATA = d; hideLoader(); showDashboard();
+  } catch(e){ hideLoader(); showError('Upload failed: '+e.message); }
+}
+
+function goHome(){
+  document.getElementById('dashboard').style.display='none';
+  document.getElementById('landing').style.display='flex';
+  document.getElementById('landingErr').style.display='none';
+}
+
+/* ── Dashboard bootstrap ───────────────────────────────────────────── */
+function showDashboard(){
+  document.getElementById('landing').style.display='none';
+  document.getElementById('dashboard').style.display='block';
+  renderScore();
+  renderKPIs();
+  renderSevBar();
+  renderFilters();
+  renderFindings();
+  renderDrift();
+  renderExport();
+  // animate gauge after a tick
+  requestAnimationFrame(()=> requestAnimationFrame(animateGauge));
+}
+
+/* ── Score gauge ───────────────────────────────────────────────────── */
+function renderScore(){
+  const s = DATA.security_posture_score;
+  document.getElementById('gaugeNum').textContent = Math.round(s);
+  const grade = document.getElementById('scoreGrade');
+  let label,bg,fg,glow;
+  if(s>=90){label='Excellent';bg='var(--ok-bg)';fg='var(--ok)';glow='rgba(34,197,94,.12)'}
+  else if(s>=70){label='Good';bg='var(--low-bg)';fg='var(--accent)';glow='rgba(59,130,246,.12)'}
+  else if(s>=50){label='Moderate';bg='var(--med-bg)';fg='var(--med)';glow='rgba(234,179,8,.12)'}
+  else if(s>=25){label='Poor';bg='var(--high-bg)';fg='var(--high)';glow='rgba(249,115,22,.12)'}
+  else{label='Critical';bg='var(--crit-bg)';fg='var(--crit)';glow='rgba(239,68,68,.15)'}
+  grade.textContent=label;
+  grade.style.background=bg; grade.style.color=fg; grade.style.border='1px solid '+fg;
+  document.getElementById('gaugeFill').style.stroke=fg;
+  document.getElementById('scoreCard').style.setProperty('--score-glow',glow);
+}
+function animateGauge(){
+  const pct = DATA.security_posture_score / 100;
+  document.getElementById('gaugeFill').style.strokeDasharray = (401*pct)+' 534';
+}
+
+/* ── KPI cards ─────────────────────────────────────────────────────── */
+function renderKPIs(){
+  const d = DATA;
+  const bs = d.findings_by_severity;
+  const crossCount = d.findings.filter(f=>f.finding_id.startsWith('CROSS-')).length;
+  const kpis = [
+    {n:d.total_findings, l:'Total Findings',    c:'var(--tx-1)',  s:'var(--accent)'},
+    {n:bs.Critical||0,   l:'Critical',           c:'var(--crit)',  s:'var(--crit)'},
+    {n:bs.High||0,       l:'High',               c:'var(--high)',  s:'var(--high)'},
+    {n:bs.Medium||0,     l:'Medium',             c:'var(--med)',   s:'var(--med)'},
+    {n:crossCount,       l:'Cross-File Issues',  c:'var(--accent)',s:'var(--accent)'},
+    {n:d.buckets_analyzed+' / '+d.policies_analyzed, l:'Buckets / Policies', c:'var(--tx-1)', s:'var(--border-lt)'},
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map(k=>
+    '<div class="kpi">' +
+      '<div class="stripe" style="background:'+k.s+'"></div>' +
+      '<div class="num" style="color:'+k.c+'">'+k.n+'</div>' +
+      '<div class="label">'+k.l+'</div>' +
+    '</div>'
+  ).join('');
+}
+
+/* ── Severity bar ──────────────────────────────────────────────────── */
+function renderSevBar(){
+  const bs = DATA.findings_by_severity;
+  const total = DATA.total_findings || 1;
+  const segs = [
+    {k:'Critical',c:'var(--crit)',n:bs.Critical||0},
+    {k:'High',    c:'var(--high)',n:bs.High||0},
+    {k:'Medium',  c:'var(--med)', n:bs.Medium||0},
+    {k:'Low',     c:'var(--low)', n:bs.Low||0},
+  ].filter(s=>s.n>0);
+
+  document.getElementById('sevBar').innerHTML = segs.map(s=>
+    '<div class="sev-seg" style="background:'+s.c+';width:'+((s.n/total)*100).toFixed(1)+'%">'+s.n+'</div>'
+  ).join('');
+  document.getElementById('sevLegend').innerHTML = segs.map(s=>
+    '<span><span class="dot" style="background:'+s.c+'"></span>'+s.k+' ('+s.n+')</span>'
+  ).join('');
+}
+
+/* ── Filters ───────────────────────────────────────────────────────── */
+function renderFilters(){
+  const sources = [...new Set(DATA.findings.map(f=>f.source_file))].sort();
+  document.getElementById('filterBar').innerHTML =
+    '<label>Severity</label>' +
+    '<select id="fSev" onchange="filters.severity=this.value;renderFindings()">' +
+      '<option value="all">All</option>' +
+      '<option value="Critical">Critical</option>' +
+      '<option value="High">High</option>' +
+      '<option value="Medium">Medium</option>' +
+      '<option value="Low">Low</option>' +
+    '</select>' +
+    '<label>Confidence</label>' +
+    '<select id="fConf" onchange="filters.confidence=this.value;renderFindings()">' +
+      '<option value="all">All</option>' +
+      '<option value="Confirmed">Confirmed</option>' +
+      '<option value="Needs Context">Needs Context</option>' +
+    '</select>' +
+    '<label>Source</label>' +
+    '<select id="fSrc" onchange="filters.source=this.value;renderFindings()">' +
+      '<option value="all">All Files</option>' +
+      sources.map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join('') +
+    '</select>' +
+    '<span class="filter-count" id="fCount"></span>';
+}
+
+/* ── Findings list ─────────────────────────────────────────────────── */
+function renderFindings(){
+  let list = DATA.findings;
+  if(filters.severity!=='all')   list=list.filter(f=>f.severity===filters.severity);
+  if(filters.confidence!=='all') list=list.filter(f=>f.confidence===filters.confidence);
+  if(filters.source!=='all')     list=list.filter(f=>f.source_file===filters.source);
+
+  document.getElementById('fCount').textContent = list.length+' of '+DATA.findings.length+' findings';
+
+  if(list.length===0){
+    document.getElementById('findingList').innerHTML =
+      '<div class="empty-state"><span class="ico">&#10003;</span><p>No findings match the current filters.</p></div>';
+    return;
+  }
+
+  document.getElementById('findingList').innerHTML = list.map((f,i)=>{
+    const snippetJSON = f.remediation_snippet ? JSON.stringify(f.remediation_snippet,null,2) : '';
+    const snippetId = 'snip-'+i;
+    return (
+      '<div class="finding-card" id="fc-'+i+'">' +
+        '<div class="finding-header" onclick="toggleCard(\'fc-'+i+'\')">' +
+          '<span class="sev-badge '+f.severity+'">'+f.severity+'</span>' +
+          '<span class="finding-title">'+esc(f.title)+'</span>' +
+          '<span class="finding-meta">' +
+            '<span>'+esc(f.confidence)+'</span>' +
+          '</span>' +
+          '<span class="finding-chevron">&#9654;</span>' +
+        '</div>' +
+        '<div class="finding-body">' +
+          '<div class="detail-grid">' +
+            '<div class="detail-block">' +
+              '<h4>Source &amp; Reference</h4>' +
+              '<p><strong>File:</strong> '+esc(f.source_file)+'</p>' +
+              '<p class="mono" style="font-size:.8rem;margin-top:.3rem;color:var(--accent)">'+esc(f.source_reference)+'</p>' +
+            '</div>' +
+            '<div class="detail-block">' +
+              '<h4>CIS Benchmark</h4>' +
+              '<p>'+esc(f.cis_benchmark)+'</p>' +
+            '</div>' +
+            '<div class="detail-block detail-full">' +
+              '<h4>Risk Explanation</h4>' +
+              '<p>'+esc(f.description)+'</p>' +
+            '</div>' +
+            '<div class="detail-block detail-full">' +
+              '<h4>Recommended Remediation</h4>' +
+              '<p>'+esc(f.remediation)+'</p>' +
+              (snippetJSON ?
+                '<div class="snippet-wrap">' +
+                  '<button class="copy-btn" onclick="event.stopPropagation();copySnippet(this,\''+snippetId+'\')">&#x1F4CB; Copy</button>' +
+                  '<pre id="'+snippetId+'">'+esc(snippetJSON)+'</pre>' +
+                '</div>'
+              : '') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }).join('');
+}
+
+function toggleCard(id){
+  document.getElementById(id).classList.toggle('open');
+}
+
+function copySnippet(btn,preId){
+  const text = document.getElementById(preId).textContent;
+  navigator.clipboard.writeText(text).then(()=>{
+    btn.innerHTML='&#10003; Copied!'; btn.classList.add('copied');
+    setTimeout(()=>{ btn.innerHTML='&#x1F4CB; Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+/* ── Cross-file drift ──────────────────────────────────────────────── */
+function renderDrift(){
+  const driftFindings = DATA.findings.filter(f=>f.finding_id.startsWith('CROSS-'));
+  if(driftFindings.length===0){
+    document.getElementById('driftGrid').innerHTML =
+      '<div class="empty-state"><span class="ico">&#10003;</span><p>No cross-file inconsistencies detected.</p></div>';
+    return;
+  }
+
+  const iconMap = {
+    'CROSS-ORPHANED-BUCKET': '&#x1F4E6;',
+    'CROSS-PHANTOM-REFERENCE': '&#x1F47B;',
+    'CROSS-ACCESS-CONTRADICTION': '&#x26A0;&#xFE0F;',
+  };
+  const tagMap = {
+    'CROSS-ORPHANED-BUCKET': {t:'Orphaned',bg:'var(--high-bg)',fg:'var(--high)'},
+    'CROSS-PHANTOM-REFERENCE': {t:'Phantom',bg:'var(--med-bg)',fg:'var(--med)'},
+    'CROSS-ACCESS-CONTRADICTION': {t:'Contradiction',bg:'var(--crit-bg)',fg:'var(--crit)'},
+  };
+
+  document.getElementById('driftGrid').innerHTML = driftFindings.map(f=>{
+    const icon = iconMap[f.finding_id] || '&#x2753;';
+    const tag = tagMap[f.finding_id] || {t:f.finding_id,bg:'var(--bg-3)',fg:'var(--tx-2)'};
+    return (
+      '<div class="drift-card">' +
+        '<span class="drift-icon">'+icon+'</span>' +
+        '<h4>'+esc(f.title)+'</h4>' +
+        '<p>'+esc(f.description)+'</p>' +
+        '<span class="drift-tag" style="background:'+tag.bg+';color:'+tag.fg+';border:1px solid '+tag.fg+'">'+tag.t+'</span>' +
+      '</div>'
+    );
+  }).join('');
+}
+
+/* ── Export tab ─────────────────────────────────────────────────────── */
+function renderExport(){
+  document.getElementById('exportGrid').innerHTML =
+    '<div class="export-card" onclick="location.href=\'/api/export/html\'">' +
+      '<span class="ico">&#x1F4C4;</span>' +
+      '<h4>HTML Audit Report</h4>' +
+      '<p>Standalone, print-ready report suitable for academic submission or PDF export via browser print.</p>' +
+    '</div>' +
+    '<div class="export-card" onclick="location.href=\'/api/export/json\'">' +
+      '<span class="ico">&#x1F4BE;</span>' +
+      '<h4>JSON Data Export</h4>' +
+      '<p>Machine-readable structured audit output for further processing or archival.</p>' +
+    '</div>' +
+    '<div class="export-card" onclick="window.print()">' +
+      '<span class="ico">&#x1F5A8;&#xFE0F;</span>' +
+      '<h4>Print / Save as PDF</h4>' +
+      '<p>Use your browser\'s print dialog (Ctrl+P) to save the current dashboard view as a PDF.</p>' +
+    '</div>';
+}
+
+/* ── Tab switching ─────────────────────────────────────────────────── */
+document.getElementById('tabBar').addEventListener('click', function(e){
+  const tab = e.target.closest('.tab');
+  if(!tab) return;
+  const name = tab.dataset.tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  tab.classList.add('active');
+  document.getElementById('panel-'+name).classList.add('active');
+});
+
+/* ── Utilities ─────────────────────────────────────────────────────── */
+function esc(s){
+  if(s===null||s===undefined) return '';
+  const d=document.createElement('div'); d.textContent=String(s); return d.innerHTML;
+}
+</script>
+</body>
+</html>
